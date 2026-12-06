@@ -153,12 +153,15 @@ function useGoogleRun(){return typeof google!=='undefined'&&google.script&&googl
 function httpCall(fn,args){
   if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(API_URL))return Promise.reject(new Error('لم يُضبط رابط الخادم في التطبيق'));
   var body=JSON.stringify({fn:fn,args:args});
-  return fetch(API_URL,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:body}).then(function(r){return r.text()}).then(function(t){
+  var ac=(typeof AbortController!=='undefined')?new AbortController():null;if(ac)INFL.push(ac);
+  return fetch(API_URL,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:body,signal:ac?ac.signal:undefined}).then(function(r){return r.text()}).then(function(t){
     var j;try{j=JSON.parse(t)}catch(e){throw mkNet('تعذر الاتصال بالخادم، حاول بعد قليل')}
     if(!j.ok)throw new Error(j.error||'خطأ غير معروف');
     return j.data;
-  });
+  }).then(function(v){if(ac)INFL=INFL.filter(function(x){return x!==ac});return v},function(e){if(ac)INFL=INFL.filter(function(x){return x!==ac});throw e});
 }
+var INFL=[];
+function abortInflight(){var a=INFL;INFL=[];a.forEach(function(c){try{c.abort()}catch(e){}})}
 function rawCall(fn,args,ms){
   var p;
   if(useGoogleRun())p=new Promise(function(res,rej){var r=google.script.run.withSuccessHandler(res).withFailureHandler(function(e){rej(new Error(cleanErr(e)))});r[fn].apply(r,args)});
@@ -197,7 +200,7 @@ function runOp(op){
   function fail(e){op.status='failed';op.err=cleanErr(e);return qSave(op).then(function(){return 'failed'})}
   function stage0(){
     if(op.stage>0)return Promise.resolve();
-    return rawCall('apiDispatch',[S.pin,op.fn,op.args,op.id],60000).then(function(r){op.res=slimRes(r);op.rows=(r&&(r.rows||(r.row?[r.row]:null)))||null;op.stage=1;return qSave(op)});
+    return rawCall('apiDispatch',[S.pin,op.fn,op.args,op.id],25000).then(function(r){op.res=slimRes(r);op.rows=(r&&(r.rows||(r.row?[r.row]:null)))||null;op.stage=1;return qSave(op)});
   }
   function uploads(){
     var gs=op.uploads||[];
@@ -290,7 +293,7 @@ function delOp(id){
 }
 function kick(){if(pendingList().length&&S.pin)drain()}
 function kickSoon(){kick();setTimeout(kick,3000);setTimeout(kick,10000);setTimeout(kick,25000)}
-window.addEventListener('online',function(){updateNet();kickSoon()});
+window.addEventListener('online',function(){abortInflight();updateNet();kickSoon()});
 window.addEventListener('offline',updateNet);
 window.addEventListener('focus',kickSoon);
 window.addEventListener('pageshow',kickSoon);
@@ -386,6 +389,7 @@ function viewHome(){
   var cashBox=(b&&b.cash!=null)?'<div class="cash-card"><div><div class="lbl">العُهدة النقدية بيدك الآن</div><small>المحصّل ناقص الإيداعات والمصروفات النقدية</small></div><div class="val">'+fmt(b.cash+pendingCash())+'</div></div>':'';
   if(cashBox&&pendingCash()!==0)cashBox=cashBox.replace('المحصّل ناقص الإيداعات والمصروفات النقدية','تشمل العمليات المحفوظة على الجوال');
   var pendTile=Q.items.length?'<button class="tile wide" style="background:#FEF3C7;border-color:#F59E0B" onclick="go(\'pending\')"><span>📤</span>بانتظار الرفع ('+Q.items.length+')</button>':'';
+  var VERTXT='<p style="text-align:center;color:#94A3B8;font-size:12px;margin:2px 0">نسخة 7.3</p>';
   var offNote=(S.offlineSince?'<p style="text-align:center;color:var(--mut);font-size:14.5px;margin:4px 0">آخر تحديث للبيانات: '+esc(new Date(S.offlineSince).toLocaleString('en-GB'))+'</p>':'');
   var alertBox='';
   if(b.alerts && b.alerts.length){
@@ -395,7 +399,7 @@ function viewHome(){
       }).join('')+'</div>';
   }
   shell('🏢 نظام إدارة عمارة إب',
-   offNote+cashBox+alertBox+
+   offNote+VERTXT+cashBox+alertBox+
    '<div class="tiles">'+pendTile+
    '<button class="tile g" onclick="go(\'collect\')"><span>💰</span>تحصيل جديد</button>'+
    '<button class="tile t" onclick="go(\'deposit\')"><span>🏦</span>المبالغ التي لم تُودع'+(b.pending.length?' ('+b.pending.length+')':'')+'</button>'+
