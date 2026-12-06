@@ -237,6 +237,7 @@ function doDrain(iid){
     return completed&&navigator.onLine?rawCall('apiBoot',[S.pin],60000).then(function(b){S.boot=b;saveBootCache()}).catch(function(){}):null;
   }).then(function(){
     updateNet();
+    if(completed)refreshView();
     var out={state:'queued'};
     if(iid){
       var op=Q.items.filter(function(x){return x.id===iid})[0];
@@ -248,6 +249,14 @@ function doDrain(iid){
     }
     return out;
   });
+}
+function refreshView(){
+  try{
+    if(!S.pin||!S.boot)return;
+    var t=S.cur||'';
+    if(t==='🏢 نظام إدارة عمارة إب'&&!$('#pin'))viewHome();
+    else if(t.indexOf('بانتظار الرفع')>=0)viewPending();
+  }catch(e){}
 }
 function drain(iid){Q.chain=Q.chain.then(function(){return doDrain(iid)},function(){return doDrain(iid)});return Q.chain}
 function submit(op){op.id=newId();op.created=Date.now();op.stage=op.fn?0:1;op.status='pending';op.err='';op.upIdx=0;op.rows=null;Q.items.push(op);return qSave(op).then(function(){return drain(op.id)})}
@@ -357,7 +366,7 @@ function uploadBatch(key,meta){
 }
 
 function shell(title,body,opts){
-  opts=opts||{};
+  opts=opts||{};S.cur=title;
   $('#app').innerHTML='<header>'+(opts.back?'<button class="back" onclick="goBack()">›</button>':'')+'<h1>'+esc(title)+'</h1></header><main>'+body+'</main>'+(opts.bar||'');
   window.scrollTo(0,0);
 }
@@ -391,7 +400,7 @@ function viewHome(){
   var cashBox=(b&&b.cash!=null)?'<div class="cash-card"><div><div class="lbl">العُهدة النقدية بيدك الآن</div><small>المحصّل ناقص الإيداعات والمصروفات النقدية</small></div><div class="val">'+fmt(b.cash+pendingCash())+'</div></div>':'';
   if(cashBox&&pendingCash()!==0)cashBox=cashBox.replace('المحصّل ناقص الإيداعات والمصروفات النقدية','تشمل العمليات المحفوظة على الجوال');
   var pendTile=Q.items.length?'<button class="tile wide" style="background:#FEF3C7;border-color:#F59E0B" onclick="go(\'pending\')"><span>📤</span>بانتظار الرفع ('+Q.items.length+')</button>':'';
-  var VERTXT='<p style="text-align:center;color:#94A3B8;font-size:12px;margin:2px 0">نسخة 7.4</p>';
+  var VERTXT='<p style="text-align:center;color:#94A3B8;font-size:12px;margin:2px 0">نسخة 7.5</p>';
   var offNote=(S.offlineSince?'<p style="text-align:center;color:var(--mut);font-size:14.5px;margin:4px 0">آخر تحديث للبيانات: '+esc(new Date(S.offlineSince).toLocaleString('en-GB'))+'</p>':'');
   var alertBox='';
   if(b.alerts && b.alerts.length){
