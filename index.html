@@ -160,7 +160,6 @@ function httpCall(fn,args){
   });
 }
 function rawCall(fn,args,ms){
-  if(!navigator.onLine)return Promise.reject(mkNet());
   var p;
   if(useGoogleRun())p=new Promise(function(res,rej){var r=google.script.run.withSuccessHandler(res).withFailureHandler(function(e){rej(new Error(cleanErr(e)))});r[fn].apply(r,args)});
   else p=httpCall(fn,args);
@@ -183,6 +182,7 @@ function qRemove(id){Q.items=Q.items.filter(function(x){return x.id!==id});retur
 function newId(){return 'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,9)}
 function pendingList(){return Q.items.filter(function(x){return x.status==='pending'})}
 function updateNet(){
+  var nb=$('#netbar');if(nb&&!nb.__t){nb.__t=1;nb.addEventListener('click',function(){kickSoon()})}
   var n=Q.items.length,el=$('#netbar');if(!el)return;
   var failed=Q.items.filter(function(x){return x.status==='failed'}).length;
   if(!navigator.onLine){el.className='netbar off';el.textContent='📴 لا يوجد إنترنت — تستطيع متابعة العمل، يُحفظ كل شيء على الجوال'+(n?' ('+n+' بانتظار الرفع)':'')}
@@ -288,10 +288,14 @@ function delOp(id){
   var o=Q.items.filter(function(x){return x.id===id})[0];if(!o)return;
   dlg('حذف العملية المعلّقة',(o.stage>0?'الحركة نفسها محفوظة في النظام، وسيحذف فقط المرفقات التي لم ترفع بعد.':'لن تُرسل هذه العملية إلى النظام.')+'\n'+(o.label||''),false,'','نعم، احذفها').then(function(ok){if(ok)qRemove(id).then(function(){updateNet();viewPending()})});
 }
-window.addEventListener('online',function(){updateNet();if(pendingList().length&&S.pin)drain()});
+function kick(){if(pendingList().length&&S.pin)drain()}
+function kickSoon(){kick();setTimeout(kick,3000);setTimeout(kick,10000);setTimeout(kick,25000)}
+window.addEventListener('online',function(){updateNet();kickSoon()});
 window.addEventListener('offline',updateNet);
-document.addEventListener('visibilitychange',function(){if(!document.hidden&&navigator.onLine&&pendingList().length&&S.pin)drain()});
-setInterval(function(){updateNet();if(navigator.onLine&&pendingList().length&&S.pin)drain()},20000);
+window.addEventListener('focus',kickSoon);
+window.addEventListener('pageshow',kickSoon);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)kickSoon()});
+setInterval(function(){updateNet();kick()},10000);
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js')}catch(e){}
 
