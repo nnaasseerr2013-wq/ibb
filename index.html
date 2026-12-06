@@ -150,23 +150,24 @@ function isNetErr(e){if(e&&e.net)return true;if(!navigator.onLine)return true;va
 function withTimeout(p,ms){return new Promise(function(res,rej){var t=setTimeout(function(){rej(mkNet('انتهت مهلة الاتصال'))},ms);p.then(function(v){clearTimeout(t);res(v)},function(e){clearTimeout(t);rej(e)})})}
 var API_URL='https://script.google.com/macros/s/AKfycbxV05riCKAj1rdY8rqIyjdzSA9KFbD2lnIdgcDytJyz6keQ4pIfOV-oGQJKA367S3M/exec';
 function useGoogleRun(){return typeof google!=='undefined'&&google.script&&google.script.run}
-function httpCall(fn,args){
+function httpCall(fn,args,ms){
   if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(API_URL))return Promise.reject(new Error('لم يُضبط رابط الخادم في التطبيق'));
   var body=JSON.stringify({fn:fn,args:args});
-  var ac=(typeof AbortController!=='undefined')?new AbortController():null;if(ac)INFL.push(ac);
+  var ac=(typeof AbortController!=='undefined')?new AbortController():null;
+  var timedOut=false,tm=null;
+  if(ac){INFL.push(ac);tm=setTimeout(function(){timedOut=true;try{ac.abort()}catch(e){}},ms||60000)}
+  function done(){if(tm)clearTimeout(tm);if(ac)INFL=INFL.filter(function(x){return x!==ac})}
   return fetch(API_URL,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:body,signal:ac?ac.signal:undefined}).then(function(r){return r.text()}).then(function(t){
     var j;try{j=JSON.parse(t)}catch(e){throw mkNet('تعذر الاتصال بالخادم، حاول بعد قليل')}
     if(!j.ok)throw new Error(j.error||'خطأ غير معروف');
     return j.data;
-  }).then(function(v){if(ac)INFL=INFL.filter(function(x){return x!==ac});return v},function(e){if(ac)INFL=INFL.filter(function(x){return x!==ac});throw e});
+  }).then(function(v){done();return v},function(e){done();if(e&&e.name==='AbortError')throw mkNet(timedOut?'انتهت مهلة الاتصال':'أُلغي الطلب');throw e});
 }
 var INFL=[];
 function abortInflight(){var a=INFL;INFL=[];a.forEach(function(c){try{c.abort()}catch(e){}})}
 function rawCall(fn,args,ms){
-  var p;
-  if(useGoogleRun())p=new Promise(function(res,rej){var r=google.script.run.withSuccessHandler(res).withFailureHandler(function(e){rej(new Error(cleanErr(e)))});r[fn].apply(r,args)});
-  else p=httpCall(fn,args);
-  return withTimeout(p,ms||60000);
+  if(useGoogleRun())return withTimeout(new Promise(function(res,rej){var r=google.script.run.withSuccessHandler(res).withFailureHandler(function(e){rej(new Error(cleanErr(e)))});r[fn].apply(r,args)}),ms||60000);
+  return httpCall(fn,args,ms||60000);
 }
 function rpc(fn){
   var a=[].slice.call(arguments,1);
@@ -211,12 +212,12 @@ function runOp(op){
       if(!g.files||!g.files.length){op.upIdx=i+1;return next()}
       var meta=JSON.parse(JSON.stringify(g.meta));
       if(meta.refs==='ROWS'){if(!op.rows)return Promise.reject(new Error('لا يوجد مرجع للصف المحفوظ'));meta.refs=op.rows}
-      return rawCall('apiDispatch',[S.pin,'apiUploadBatch',[meta,g.files],op.id+':u'+i],180000).then(function(){g.files=[];op.upIdx=i+1;return qSave(op)}).then(next);
+      return rawCall('apiDispatch',[S.pin,'apiUploadBatch',[meta,g.files],op.id+':u'+i],150000).then(function(){g.files=[];op.upIdx=i+1;return qSave(op)}).then(next);
     }
     return next();
   }
-  return stage0().then(uploads).then(function(){return 'done'}).catch(function(e){
-    if(isNetErr(e))return 'net';
+  return stage0().then(uploads).then(function(){op.dbg='';return 'done'}).catch(function(e){
+    if(isNetErr(e)){op.dbg=new Date().toLocaleTimeString('en-GB')+' | '+(op.stage>0?'رفع المرفقات':'إرسال الحركة')+' | '+(e&&e.message?e.message:String(e));return qSave(op).then(function(){return 'net'})}
     return fail(e);
   });
 }
@@ -279,7 +280,8 @@ function finishQueued(ui){
 function viewPending(){
   var list=Q.items.slice().reverse();
   var body=list.length?list.map(function(o){
-    var st=o.status==='failed'?'<div class="e">⚠️ '+esc(o.err||'فشل')+'</div>':'<div class="s">⏳ بانتظار الرفع'+(o.stage>0?' (المرفقات)':'')+'</div>';
+    var dbgTxt=o.dbg?'<div class="s" style="font-size:12.5px;direction:ltr;text-align:left;color:#64748B">'+esc(o.dbg)+'</div>':'';
+    var st=(o.status==='failed'?'<div class="e">⚠️ '+esc(o.err||'فشل')+'</div>':'<div class="s">⏳ بانتظار الرفع'+(o.stage>0?' (المرفقات)':'')+'</div>')+dbgTxt;
     return '<div class="pend"><div class="t">'+esc(o.label||o.fn||'عملية')+'</div><div class="s">'+esc(new Date(o.created).toLocaleString('en-GB'))+'</div>'+st+
       '<div class="row2"><button class="btn t" data-id="'+esc(o.id)+'" onclick="retryOp(this.dataset.id)">🔁 إعادة المحاولة</button><button class="btn o" data-id="'+esc(o.id)+'" onclick="delOp(this.dataset.id)">🗑 حذف</button></div></div>';
   }).join(''):'<div class="empty">لا توجد عمليات معلّقة ✓</div>';
@@ -389,7 +391,7 @@ function viewHome(){
   var cashBox=(b&&b.cash!=null)?'<div class="cash-card"><div><div class="lbl">العُهدة النقدية بيدك الآن</div><small>المحصّل ناقص الإيداعات والمصروفات النقدية</small></div><div class="val">'+fmt(b.cash+pendingCash())+'</div></div>':'';
   if(cashBox&&pendingCash()!==0)cashBox=cashBox.replace('المحصّل ناقص الإيداعات والمصروفات النقدية','تشمل العمليات المحفوظة على الجوال');
   var pendTile=Q.items.length?'<button class="tile wide" style="background:#FEF3C7;border-color:#F59E0B" onclick="go(\'pending\')"><span>📤</span>بانتظار الرفع ('+Q.items.length+')</button>':'';
-  var VERTXT='<p style="text-align:center;color:#94A3B8;font-size:12px;margin:2px 0">نسخة 7.3</p>';
+  var VERTXT='<p style="text-align:center;color:#94A3B8;font-size:12px;margin:2px 0">نسخة 7.4</p>';
   var offNote=(S.offlineSince?'<p style="text-align:center;color:var(--mut);font-size:14.5px;margin:4px 0">آخر تحديث للبيانات: '+esc(new Date(S.offlineSince).toLocaleString('en-GB'))+'</p>':'');
   var alertBox='';
   if(b.alerts && b.alerts.length){
