@@ -65,6 +65,11 @@ h2{font-size:19px;color:var(--navy);margin:20px 2px 10px;display:flex;align-item
 .spend{background:#16A34A;color:#fff;border:0;border-radius:10px;padding:6px 11px;font:inherit;font-size:14px;font-weight:bold;cursor:pointer;white-space:nowrap}
 .rqf{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px}.rqf .r1{display:flex;gap:8px}.rqf select,.rqf input{margin:0;padding:8px;font-size:16px}
 .rqf .hh{display:flex;justify-content:space-between;font-size:13.5px;color:var(--mut);margin-bottom:6px}
+.hnbox{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.hn{display:flex;align-items:center;gap:6px;padding:5px 9px;border-bottom:1px solid #EEF2F7;font-size:13px;line-height:1.35}.hn:last-child{border-bottom:0}
+.hn .ic{flex:none;width:18px;text-align:center;font-size:13px}.hn .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hn .tx i{font-style:normal;color:var(--mut);font-size:11.5px}.hn .tx a{text-decoration:none}
+.hn .am{font-weight:bold;white-space:nowrap;font-size:13px}.hn .spend{padding:3px 8px;font-size:12px;border-radius:8px}.hn .rop{color:var(--mut);font-size:16px;text-decoration:none;padding:0 4px}
+.hn.s-a{background:#F0FDF4}.hn.s-r{background:#FEF2F2;color:#7F1D1D}.hn.s-d{background:#EFF6FF}.hn.stale{background:#FFEDD5;box-shadow:inset -3px 0 0 #F97316}
 .sec{font-size:15px;color:var(--mut);font-weight:bold;margin:18px 4px 8px;display:flex;align-items:center;gap:8px}.sec:after{content:"";flex:1;height:1px;background:var(--line)}
 .hero{position:relative;overflow:hidden;background:linear-gradient(135deg,#0F2744,#1E4A80 60%,#2B6CB0);color:#fff;border-radius:22px;padding:16px 16px 14px;margin-bottom:6px;box-shadow:0 6px 18px rgba(19,42,74,.28)}
 .hero svg{position:absolute;left:-4px;bottom:-2px;opacity:.95}
@@ -602,7 +607,7 @@ function viewHome(){
   var cashBox=(b&&b.cash!=null)?'<div class="cash-card"><div><div class="lbl">العُهدة النقدية بيدك الآن</div><small>المحصّل ناقص الإيداعات والمصروفات النقدية</small></div><div class="val">'+fmt(b.cash+pendingCash())+'</div></div>':'';
   if(cashBox&&pendingCash()!==0)cashBox=cashBox.replace('المحصّل ناقص الإيداعات والمصروفات النقدية','تشمل العمليات المحفوظة على الجوال');
   var pendTile=Q.items.length?'<button class="tile wide" style="background:#FEF3C7;border-color:#F59E0B" onclick="go(\'pending\')"><span>📤</span>بانتظار الرفع ('+Q.items.length+')</button>':'';
-  var VERTXT='<p style="text-align:center;color:#94A3B8;font-size:12px;margin:2px 0">نسخة 8.0</p>';
+  var VERTXT='<p style="text-align:center;color:#94A3B8;font-size:12px;margin:2px 0">نسخة 8.1</p>';
   var offNote=(S.offlineSince?'<p style="text-align:center;color:var(--mut);font-size:14.5px;margin:4px 0">آخر تحديث للبيانات: '+esc(new Date(S.offlineSince).toLocaleString('en-GB'))+'</p>':'');
   var alertBox='';
   if(b.alerts && b.alerts.length){
@@ -615,7 +620,7 @@ function viewHome(){
   var hero=(b&&b.cash!=null)?'<div class="hero">'+skyline+'<div class="lbl">💼 العُهدة النقدية بيدك الآن</div><div class="val">'+fmt(b.cash+pendingCash())+'</div><small>'+(pendingCash()!==0?'تشمل العمليات المحفوظة على الجوال':'المحصّل ناقص الإيداعات والمصروفات النقدية')+'</small></div>':'';
   function T(cls,ic,t,sub,go_,badge,wide){return '<button class="t2 '+cls+(wide?' wide':'')+'" onclick="go(\''+go_+'\')">'+(badge?'<span class="bd">'+badge+'</span>':'')+'<span class="ci">'+ic+'</span><span class="tx"><b>'+t+'</b><small>'+sub+'</small></span></button>'}
   var rb=(b.reqs||[]),own=b.role==='owner';
-  var reqN=own?rb.filter(function(x){return x.st==='بانتظار'}).length:rb.filter(function(x){return x.st==='معتمد'&&!usedLocal(x.id,x.no)}).length;
+  var reqN=own?rb.filter(function(x){return x.st==='بانتظار'}).length:rb.filter(function(x){return x.st==='معتمد'&&!usedLocal(x.id,x.no)}).length;var stN=staleCount();
   var mgmt=T('c-i','👥','المستأجرون','العقود والبيانات','tenants');
   if(can('agreements'))mgmt+=T('c-p','📄','الاتفاقيات','عقود العمال وغيرهم','agreements');
   if(can('reports'))mgmt+=T('c-b','📊','التقارير','كشف الحساب والتقارير','reports');
@@ -625,7 +630,7 @@ function viewHome(){
    '<div class="sec">⚡ العمليات اليومية</div><div class="g2">'+
    T('c-g','💰','تحصيل جديد','تسجيل دفعة مستأجر','collect')+
    T('c-t','🏦','الإيداع بالبنك','المبالغ التي لم تُودع','deposit',b.pending.length||0)+
-   T('c-o','📝','طلبات المصروفات',own?'اعتماد ومتابعة الصرف':'اطلب ثم سجّل الصرف','requests',reqN||0,true)+
+   T('c-o','📝','طلبات المصروفات',(stN?'⏰ '+stN+' معتمد لم يُصرف منذ 7 أيام':(own?'اعتماد ومتابعة الصرف':'اطلب ثم سجّل الصرف')),'requests',reqN||0,true)+
    '</div><div class="sec">🗂 الإدارة والمتابعة</div><div class="g2">'+mgmt+'</div>'+
    '<div style="height:12px"></div><button class="t2 c-s wide" style="min-height:62px" onclick="go(\'settings\')"><span class="ci" style="width:42px;height:42px;font-size:22px">⚙️</span><span class="tx"><b style="font-size:16px">الإعدادات'+(own?' وصلاحيات الوكيل':'')+'</b></span></button>'+VERTXT+
    '<div class="sec">🕒 آخر الحركات المسجلة</div>'+recentHTML(b.recent)+
@@ -1117,37 +1122,46 @@ function reqGroups(){
   var g={},order=[];(S.boot.reqs||[]).forEach(function(x){if(!g[x.id]){g[x.id]={id:x.id,t:x.t,by:x.by,note:x.note,items:[]};order.push(x.id)}g[x.id].items.push(x)});
   return order.map(function(id){g[id].items.sort(function(a,b){return a.no-b.no});return g[id]});
 }
-var RTAB=null;
+function ageDays(d){if(!d)return 0;var t=Date.parse(String(d).substring(0,10));return isNaN(t)?0:Math.floor((Date.now()-t)/86400000)}
+function staleCount(){return (S.boot.reqs||[]).filter(function(x){return x.st==='معتمد'&&!usedLocal(x.id,x.no)&&ageDays(x.dt)>=7}).length}
 function viewRequests(){
-  var own=S.boot.role==='owner',gs=reqGroups(),R=S.boot.reqs||[];
-  function cnt(f){return R.filter(f).length}
-  var nW=cnt(function(x){return x.st==='بانتظار'}),nA=cnt(function(x){return x.st==='معتمد'&&!usedLocal(x.id,x.no)}),nP=cnt(function(x){return x.st==='مؤجل'}),nD=cnt(function(x){return x.st==='مُنفّذ'});
-  if(!RTAB)RTAB=own?(nW?'w':'all'):(nA?'a':'all');
-  var tabs=[['w','بانتظار',nW],['a','معتمد',nA],['p','مؤجل',nP],['d','مُنفّذ',nD],['all','الكل',R.length]];
-  var tabHTML='<div class="tabs">'+tabs.map(function(t){return '<button class="'+(RTAB===t[0]?'on':'')+'" onclick="RTAB=\''+t[0]+'\';viewRequests()">'+t[1]+'<b>'+t[2]+'</b></button>'}).join('')+'</div>';
-  var MAP={w:'بانتظار',a:'معتمد',p:'مؤجل',d:'مُنفّذ'};
-  function show(x){return RTAB==='all'||x.st===MAP[RTAB]}
-  var out=gs.map(function(g){
-    var its=g.items.filter(show);if(!its.length)return '';
-    var total=g.items.reduce(function(s,x){return s+x.amt},0);
-    var open=g.items.some(function(x){return x.st!=='مُنفّذ'&&x.st!=='مرفوض'||x.st==='مرفوض'&&own});
+  var own=S.boot.role==='owner',gs=reqGroups();
+  var OPEN={'بانتظار':1,'مؤجل':1};
+  var top=gs.map(function(g){
+    var its=g.items.filter(function(x){return OPEN[x.st]});if(!its.length)return '';
+    var total=its.reduce(function(s,x){return s+x.amt},0);
     var am=(g.note||'').match(/\[اتفاقية:(A\d+)\]/),ag=am?(S.boot.agrs||[]).filter(function(a){return a.id===am[1]})[0]:null,cn=(g.note||'').replace(/\s*\[اتفاقية:A\d+\]/,'');
     var rows=its.map(function(x){
       var left='<div class="t"><b>'+esc(x.item)+'</b>'+(x.desc?'<small>'+esc(x.desc)+'</small>':'')+(x.dnote?'<small>📝 '+esc(x.dnote)+'</small>':'')+'</div>';
-      var sp=(x.st==='معتمد'&&!usedLocal(x.id,x.no))?'<button class="spend" data-r="'+esc(x.id)+'" data-n="'+x.no+'" onclick="go(\'expense\',{reqId:this.dataset.r,no:Number(this.dataset.n)})">🧾 صرف</button>':(x.st==='معتمد'?'<small style="color:var(--mut)">⏳ بانتظار الرفع</small>':'');
-      var amt='<div class="m">'+fmt(x.amt)+((x.st==='معتمد'||x.st==='مُنفّذ')&&x.appr!==x.amt?'<small style="display:block;color:#047857;font-size:12.5px">معتمد '+fmt(x.appr)+'</small>':'')+'</div>';
-      var line1='<div class="a">'+left+stChip(x.st)+amt+sp+'</div>';
+      var line1='<div class="a">'+left+stChip(x.st)+'<div class="m">'+fmt(x.amt)+'</div></div>';
       var ctl='';
-      if(own&&x.st!=='مُنفّذ'){
+      if(own){
         ctl='<div class="b"><div class="sg" data-v="'+(x.st==='بانتظار'?'':x.st)+'">'+[['معتمد','✔','k1'],['مرفوض','✖','k2'],['مؤجل','⏸','k3']].map(function(k){return '<button class="'+k[2]+(x.st===k[0]?' on':'')+'" data-v="'+k[0]+'" onclick="sgSet(this)">'+k[1]+'</button>'}).join('')+'</div><input class="qa" type="text" inputmode="decimal" value="'+(x.appr||x.amt)+'" style="width:84px;'+(x.st==='معتمد'?'':'display:none')+'"><input class="qn" type="text" placeholder="ملاحظة" value="'+esc(x.dnote||'')+'" style="flex:1"></div>';
       }
       return '<div class="ri2 qi" data-req="'+esc(x.id)+'" data-no="'+x.no+'">'+line1+ctl+'</div>';
     }).join('');
-    var ft=(own&&open)?'<div class="ft2"><button class="btn g sm" data-r="'+esc(g.id)+'" onclick="decideReq(this.dataset.r)">💾 حفظ القرارات</button><a href="#" data-r="'+esc(g.id)+'" onclick="approveAllPending(this.dataset.r);return false">✔ اعتماد المنتظر</a></div>':'';
+    var ft=own?'<div class="ft2"><button class="btn g sm" data-r="'+esc(g.id)+'" onclick="decideReq(this.dataset.r)">💾 حفظ القرارات</button><a href="#" data-r="'+esc(g.id)+'" onclick="approveAllPending(this.dataset.r);return false">✔ اعتماد المنتظر</a></div>':'';
     return '<div class="rq2"><div class="hd"><span>'+esc(g.by)+' · '+esc(String(g.t).substring(5))+'</span><b>'+fmt(total)+'</b></div>'+(cn?'<div class="nt">'+esc(cn)+'</div>':'')+(ag?'<div class="nt"><a href="#" data-f="'+esc(ag.fileId)+'" onclick="viewFile(this.dataset.f);return false" style="color:#1D4ED8;font-weight:bold">📄 الاتفاقية المرفقة</a></div>':'')+rows+ft+'</div>';
   }).join('');
-  var top='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><span style="color:var(--mut);font-size:14.5px;flex:1">'+(own?'✔ اعتماد · ✖ رفض · ⏸ تأجيل ثم «حفظ القرارات»':'اطلب الصرف، وبعد الاعتماد اضغط «صرف»')+'</span><button class="btn sm" style="background:#C2410C" onclick="go(\'newReq\')">➕ طلب جديد</button></div>';
-  shell('📝 طلبات المصروفات',top+tabHTML+(out||'<div class="empty">لا توجد طلبات في هذا التبويب</div>')+(own?'<p style="text-align:center;margin-top:14px"><a href="#" style="color:var(--mut);font-size:14px" onclick="go(\'expense\',{direct:1});return false">تسجيل مصروف مباشر دون طلب (للمالك)</a></p>':''),{back:true});
+  var ICN={'معتمد':'✔','مرفوض':'✖','مُنفّذ':'🧾'};
+  var done=[];gs.forEach(function(g){g.items.forEach(function(x){if(!OPEN[x.st])done.push({g:g,x:x})})});
+  var dn=done.map(function(o){
+    var x=o.x,g=o.g,st=(x.st==='معتمد'&&!usedLocal(x.id,x.no)&&ageDays(x.dt)>=7),loc=x.st==='معتمد'&&usedLocal(x.id,x.no);
+    var am2=(g.note||'').match(/\[اتفاقية:(A\d+)\]/),ag=am2?(S.boot.agrs||[]).filter(function(a){return a.id===am2[1]})[0]:null;
+    var amount=(x.st==='معتمد'||x.st==='مُنفّذ')?x.appr:x.amt;
+    var act=(x.st==='معتمد'&&!loc)?'<button class="spend" data-r="'+esc(x.id)+'" data-n="'+x.no+'" onclick="go(\'expense\',{reqId:this.dataset.r,no:Number(this.dataset.n)})">🧾 صرف</button>':'';
+    var re=(own&&x.st!=='مُنفّذ')?'<a href="#" class="rop" title="إعادة للمراجعة" data-r="'+esc(x.id)+'" data-n="'+x.no+'" onclick="reopenItem(this.dataset.r,Number(this.dataset.n));return false">↩</a>':'';
+    return '<div class="hn s-'+(x.st==='معتمد'?'a':x.st==='مرفوض'?'r':'d')+(st?' stale':'')+'"><span class="ic">'+(ICN[x.st]||'')+'</span>'+(st?'<span style="flex:none;font-size:11.5px;color:#C2410C;font-weight:bold">⏰'+ageDays(x.dt)+'ي</span>':'')+'<span class="tx"><b>'+esc(x.item)+'</b>'+(x.desc?' '+esc(x.desc):'')+'<i> · '+esc(String(x.dt||g.t).substring(5,10))+' · '+esc(x.st)+''+(loc?' · ⏳ بانتظار الرفع':'')+(x.dnote?' · '+esc(x.dnote):'')+(ag?' · <a href="#" data-f="'+esc(ag.fileId)+'" onclick="viewFile(this.dataset.f);return false">📄</a>':'')+'</i></span><span class="am">'+fmt(amount)+'</span>'+act+re+'</div>';
+  }).join('');
+  var hdr='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><span style="color:var(--mut);font-size:14.5px;flex:1">'+(own?'✔ اعتماد · ✖ رفض · ⏸ تأجيل ثم «حفظ القرارات»':'اطلب الصرف، وبعد الاعتماد اضغط «صرف»')+'</span><button class="btn sm" style="background:#C2410C" onclick="go(\'newReq\')">➕ طلب جديد</button></div>';
+  shell('📝 طلبات المصروفات',hdr+
+    '<div class="sec">🆕 طلبات جديدة / مؤجلة</div>'+(top||'<div class="empty">لا توجد طلبات جديدة ✓</div>')+
+    '<div class="sec">📚 ما تم اتخاذ القرار فيه ('+done.length+')</div>'+(dn?'<div class="hnbox">'+dn+'</div>':'<div class="empty">لا شيء بعد</div>')+
+    (own?'<p style="text-align:center;margin-top:14px"><a href="#" style="color:var(--mut);font-size:14px" onclick="go(\'expense\',{direct:1});return false">تسجيل مصروف مباشر دون طلب (للمالك)</a></p>':''),{back:true});
+}
+function reopenItem(id,no){
+  busy('جارٍ الحفظ...');
+  rpc('apiDecideRequest',S.pin,{reqId:id,decisions:[{no:no,status:'بانتظار'}]}).then(function(r){S.boot=r.boot;saveBootCache();unbusy();toast('أُعيد للمراجعة');viewRequests()}).catch(function(e){unbusy();toast(cleanErr(e),true)});
 }
 function sgSet(btn){
   var sg=btn.parentNode,v=btn.dataset.v,was=btn.classList.contains('on');
