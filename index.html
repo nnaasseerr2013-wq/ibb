@@ -49,6 +49,9 @@ h2{font-size:19px;color:var(--navy);margin:20px 2px 10px;display:flex;align-item
 .item .ttl{font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17.5px}
 .item .sub{font-size:15px;color:var(--mut);margin-top:2px}
 .item .amt{font-weight:bold;white-space:nowrap;font-size:18px;color:var(--navy)}
+.item.row1{gap:7px;padding:9px 11px;margin-bottom:6px;border-radius:12px}
+.row1 .ic{font-size:19px}.row1 .mid{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}.row1 .mid small{font-size:12px;color:var(--mut)}.row1 .chip{font-size:11.5px;padding:1px 8px;margin:0}.row1 .amt{font-size:15.5px}
+.tile.act{background:linear-gradient(135deg,#F5F3FF,#EDE9FE);border-color:#8B5CF6;color:#4C1D95}
 .chip{display:inline-block;font-size:14px;border-radius:99px;padding:3px 12px;background:#DCFCE7;color:var(--green);margin-top:4px;font-weight:bold}
 .chip.w{background:#FEF3C7;color:var(--amber)}
 .chip.r{background:#FEE2E2;color:var(--red)}
@@ -530,22 +533,24 @@ function home(){S.stack=[];S.files={};viewHome()}
 function refresh(){return rpc('apiBoot',S.pin).then(function(b){S.boot=b;saveBootCache()})}
 
 function viewLogin(msg){
-  shell('🏢 نظام إدارة عمارة إب','<div class="card" style="margin-top:28px"><label>رمز الدخول الخاص بالنظام</label><input id="pin" type="tel" inputmode="numeric" autocomplete="off" placeholder="••••" style="font-size:28px;text-align:center;letter-spacing:8px">'+(msg?'<p style="color:var(--red);text-align:center;font-weight:bold">'+esc(msg)+'</p>':'')+'</div>',{bar:'<div class="bar"><button class="btn" onclick="login()">دخول للنظام</button></div>'});
+  shell('🏢 نظام إدارة عمارة إب','<div class="card" style="margin-top:28px"><label>اسم المستخدم</label><input id="usr" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" style="font-size:22px;text-align:center;direction:ltr;margin-bottom:12px"><label>كلمة المرور</label><input id="pin" type="password" autocomplete="current-password" style="font-size:22px;text-align:center;direction:ltr">'+(msg?'<p style="color:var(--red);text-align:center;font-weight:bold">'+esc(msg)+'</p>':'')+'</div>',{bar:'<div class="bar"><button class="btn" onclick="login()">دخول للنظام</button></div>'});
+  try{var u=store('usr');if(u&&$('#usr'))$('#usr').value=u}catch(e){}
 }
 function login(){
-  var pin=($('#pin').value||'').trim();if(!pin){toast('اكتب الرمز',true);return}
+  var u=($('#usr').value||'').trim().toLowerCase(),pw=($('#pin').value||'').trim();
+  if(!u||!pw){toast('اكتب اسم المستخدم وكلمة المرور',true);return}
+  var pin=u+'\u0001'+pw;
   S.pin=pin;busy('جارٍ الدخول...');
-  refresh().then(function(){store('pin',pin);unbusy();home()}).catch(function(e){unbusy();S.pin=null;store('pin',null);viewLogin(cleanErr(e))});
+  refresh().then(function(){store('pin',pin);store('usr',u);unbusy();home()}).catch(function(e){unbusy();S.pin=null;store('pin',null);viewLogin(cleanErr(e))});
 }
 function logout(){store('pin',null);S.pin=null;viewLogin()}
 
 function recentHTML(list){
   if(!list.length)return '<div class="empty">لا توجد حركات مسجلة بعد</div>';
   return list.map(function(x){
-    var chip=x.kind==='in'?('<span class="chip '+(x.dep>=x.amount?'':'w')+'">'+(x.dep>=x.amount?'تم الإيداع':(x.dep>0?'إيداع جزئي':'بيد المُودِع'))+'</span>'):'<span class="chip n">'+esc(x.source==='خصم من عُهدة المُودِع النقدية'?'من العُهدة':'من البنك')+'</span>';
-    var mTag=(x.kind==='in'&&x.month)?(' · شهر '+esc(x.month)):'';
-    var editBadge=x.editable?' · ✏️':'';
-    return '<button class="item" onclick="openItem(\''+x.kind+'\','+x.row+')"><div class="ic">'+(x.kind==='in'?'💰':'🧾')+'</div><div class="mid"><div class="ttl">'+esc(x.title)+'</div><div class="sub">'+esc(x.date)+mTag+(x.files?' · 📎 '+x.files:'')+editBadge+'</div>'+chip+'</div><div class="amt">'+fmt(x.amount)+'</div></button>';
+    var chip=x.kind==='in'?('<span class="chip '+(x.dep>=x.amount?'':'w')+'">'+(x.dep>=x.amount?'أُودع':(x.dep>0?'جزئي':'بيدك'))+'</span>'):'<span class="chip n">'+esc(x.source==='خصم من عُهدة المُودِع النقدية'?'عُهدة':'بنك')+'</span>';
+    var meta=esc(String(x.date||'').substring(5))+((x.kind==='in'&&x.month)?('·ش'+esc(x.month)):'')+(x.files?'·📎'+x.files:'')+(x.editable?'·✏️':'');
+    return '<button class="item row1" onclick="openItem(\''+x.kind+'\','+x.row+')"><span class="ic">'+(x.kind==='in'?'💰':'🧾')+'</span><span class="mid"><b>'+esc(x.title)+'</b> <small>'+meta+'</small></span>'+chip+'<span class="amt">'+fmt(x.amount)+'</span></button>';
   }).join('');
 }
 function viewHome(){
@@ -553,7 +558,7 @@ function viewHome(){
   var cashBox=(b&&b.cash!=null)?'<div class="cash-card"><div><div class="lbl">العُهدة النقدية بيدك الآن</div><small>المحصّل ناقص الإيداعات والمصروفات النقدية</small></div><div class="val">'+fmt(b.cash+pendingCash())+'</div></div>':'';
   if(cashBox&&pendingCash()!==0)cashBox=cashBox.replace('المحصّل ناقص الإيداعات والمصروفات النقدية','تشمل العمليات المحفوظة على الجوال');
   var pendTile=Q.items.length?'<button class="tile wide" style="background:#FEF3C7;border-color:#F59E0B" onclick="go(\'pending\')"><span>📤</span>بانتظار الرفع ('+Q.items.length+')</button>':'';
-  var VERTXT='<p style="text-align:center;color:#94A3B8;font-size:12px;margin:2px 0">نسخة 7.6</p>';
+  var VERTXT='<p style="text-align:center;color:#94A3B8;font-size:12px;margin:2px 0">نسخة 7.7</p>';
   var offNote=(S.offlineSince?'<p style="text-align:center;color:var(--mut);font-size:14.5px;margin:4px 0">آخر تحديث للبيانات: '+esc(new Date(S.offlineSince).toLocaleString('en-GB'))+'</p>':'');
   var alertBox='';
   if(b.alerts && b.alerts.length){
@@ -570,7 +575,7 @@ function viewHome(){
    '<button class="tile" onclick="go(\'expense\')"><span>🧾</span>مصروف جديد</button>'+
    '<button class="tile" onclick="go(\'tenants\')"><span>👥</span>المستأجرون والعقود</button>'+
    '<button class="tile wide" onclick="go(\'reports\')"><span>📊</span>التقارير وكشوف الحساب</button>'+
-   '<button class="tile wide" onclick="go(\'activity\')"><span>📋</span>سجل العمليات (إضافة · تعديل · حذف)</button>'+
+   '<button class="tile wide act" onclick="go(\'activity\')"><span>📋</span>سجل العمليات</button>'+
    '</div>'+
    '<h2>آخر الحركات المسجلة</h2>'+recentHTML(b.recent)+
    '<p style="text-align:center;margin-top:24px"><a href="#" onclick="logout();return false" style="color:var(--mut);font-size:16px">تسجيل الخروج</a></p>');
@@ -1136,7 +1141,7 @@ $('#modal').addEventListener('click',function(e){if(e.target===this)closeModal()
       unbusy();
       var c=loadBootCache();
       if(isNetErr(e)&&c){S.boot=c.b;S.offlineSince=c.t;home();return}
-      S.pin=null;var m=cleanErr(e);viewLogin(/غير صحيح/.test(m)?'الرمز تغيّر، اكتب الرمز الجديد':m);
+      S.pin=null;var m=cleanErr(e);viewLogin(/غير صحيح|المرور/.test(m)?'بيانات الدخول تغيّرت، اكتبها من جديد':m);
     });
   });
 })();
