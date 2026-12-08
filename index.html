@@ -640,7 +640,7 @@ function viewHome(){
    '<div class="sec">⚡ العمليات اليومية</div><div class="g2">'+
    T('c-g','💰','تحصيل جديد','تسجيل دفعة مستأجر','collect')+
    T('c-t','🏦','الإيداع بالبنك','المبالغ التي لم تُودع','deposit',b.pending.length||0)+
-   T('c-o','📝','طلبات المصروفات',(stN?'⏰ '+stN+' معتمد لم يُصرف منذ 7 أيام':(own?'اعتماد ومتابعة الصرف':'اطلب ثم سجّل الصرف')),'requests',reqN||0,true)+
+   T('c-o','📝','طلبات المصروفات',(stN?'⏰ '+stN+' معتمد لم يُصرف منذ 7 أيام':(own?'اعتماد ومتابعة الصرف':'اطلب ثم سجّل الصرف')),'requests',reqN||0)+
    '</div><div class="sec">🗂 الإدارة والمتابعة</div><div class="g2">'+mgmt+'</div>'+
    '<div style="height:12px"></div><button class="t2 c-s wide" style="min-height:62px" onclick="go(\'settings\')"><span class="ci" style="width:42px;height:42px;font-size:22px">⚙️</span><span class="tx"><b style="font-size:16px">الإعدادات'+(own?' وصلاحيات الوكيل':'')+'</b></span></button>'+VERTXT+
    '<div class="sec">🕒 آخر الحركات المسجلة</div>'+recentHTML(b.recent)+
@@ -1157,7 +1157,7 @@ function chatDraw(first){
     var body='';
     if(m.type==='text')body=esc(m.text).replace(/\n/g,'<br>');
     else if(m.type==='image'){body='<img class="ci2" data-m="'+esc(m.id)+'"'+(CH.blobs[m.id]?' src="'+CH.blobs[m.id].url+'"':'')+' onclick="chatOpenImg(this)">'+(m.text?'<div>'+esc(m.text)+'</div>':'')}
-    else if(m.type==='voice')body='<button class="vp" data-m="'+esc(m.id)+'" onclick="chatPlay(this)">▶ رسالة صوتية</button>';
+    else if(m.type==='voice')body='<button class="vp" data-m="'+esc(m.id)+'" onclick="chatPlay(this)">'+(CH.audioId===m.id&&CH.audio?(CH.audio.paused?'▶ متابعة':'⏸ إيقاف مؤقت'):'▶ رسالة صوتية')+'</button>';
     else body='<button class="fb" data-m="'+esc(m.id)+'" onclick="chatOpenFile(this)">📎 '+esc(m.name||'ملف')+'</button>';
     var del=(mine||me==='owner')?'<a href="#" data-m="'+esc(m.id)+'" onclick="chatDel(this.dataset.m);return false">🗑</a>':'';
     html+='<div class="cm '+(mine?'me':'ot')+'">'+body+'<div class="mt">'+del+'<span>'+tm+'</span>'+(mine?'<span style="color:'+(m.read?'#2563EB':'#94A3B8')+'">'+(m.read?'✓✓':'✓')+'</span>':'')+'</div></div>';
@@ -1176,12 +1176,17 @@ function chatGetBlob(id){
 }
 function chatOpenImg(img){if(!img.src)return;var m=$('#modal');m.innerHTML='<div class="sheet"><div style="text-align:center"><img class="view" src="'+img.src+'"></div><button class="btn o" style="margin-top:10px" onclick="closeModal()">إغلاق</button></div>';m.style.display='flex'}
 function chatPlay(btn){
-  var id=btn.dataset.m;btn.textContent='⏳ ...';
+  var id=btn.dataset.m,A=CH.audio;
+  if(A&&CH.audioId===id){
+    if(A.paused){A.play();btn.textContent='⏸ إيقاف مؤقت'}else{A.pause();btn.textContent='▶ متابعة'}
+    return}
+  if(A){try{A.pause()}catch(e){}var ob=document.querySelector('.vp[data-m="'+CH.audioId+'"]');if(ob)ob.textContent='▶ رسالة صوتية'}
+  CH.audio=null;CH.audioId=null;btn.textContent='⏳ ...';
   chatGetBlob(id).then(function(b){
-    if(CH.audio){try{CH.audio.pause()}catch(e){}}
-    var a=new Audio(b.url);CH.audio=a;btn.textContent='⏸ يشغَّل...';
-    a.onended=function(){btn.textContent='▶ رسالة صوتية'};a.onerror=function(){btn.textContent='▶ رسالة صوتية';toast('تعذر تشغيل الصوت',true)};
-    a.play().catch(function(){btn.textContent='▶ رسالة صوتية'});
+    var a=new Audio(b.url);CH.audio=a;CH.audioId=id;btn.textContent='⏸ إيقاف مؤقت';
+    a.onended=function(){CH.audio=null;CH.audioId=null;btn.textContent='▶ رسالة صوتية'};
+    a.onerror=function(){CH.audio=null;CH.audioId=null;btn.textContent='▶ رسالة صوتية';toast('تعذر تشغيل الصوت',true)};
+    a.play().catch(function(){CH.audio=null;CH.audioId=null;btn.textContent='▶ رسالة صوتية'});
   }).catch(function(e){btn.textContent='▶ رسالة صوتية';toast(cleanErr(e),true)});
 }
 function chatOpenFile(btn){
