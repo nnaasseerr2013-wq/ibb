@@ -609,7 +609,7 @@ function viewHome(){
   var cashBox=(b&&b.cash!=null)?'<div class="cash-card"><div><div class="lbl">العُهدة النقدية بيدك الآن</div><small>المحصّل ناقص الإيداعات والمصروفات النقدية</small></div><div class="val">'+fmt(b.cash+pendingCash())+'</div></div>':'';
   if(cashBox&&pendingCash()!==0)cashBox=cashBox.replace('المحصّل ناقص الإيداعات والمصروفات النقدية','تشمل العمليات المحفوظة على الجوال');
   var pendTile=Q.items.length?'<button class="tile wide" style="background:#FEF3C7;border-color:#F59E0B" onclick="go(\'pending\')"><span>📤</span>بانتظار الرفع ('+Q.items.length+')</button>':'';
-  var VERTXT='<p style="text-align:center;color:#94A3B8;font-size:12px;margin:2px 0">نسخة 9.0</p>';
+  var VERTXT='<p style="text-align:center;color:#94A3B8;font-size:12px;margin:2px 0">نسخة 9.1</p>';
   var offNote=(S.offlineSince?'<p style="text-align:center;color:var(--mut);font-size:14.5px;margin:4px 0">آخر تحديث للبيانات: '+esc(new Date(S.offlineSince).toLocaleString('en-GB'))+'</p>':'');
   var alertBox='';
   if(b.alerts && b.alerts.length){
@@ -631,7 +631,6 @@ function viewHome(){
   var rb=(b.reqs||[]),own=b.role==='owner';
   var reqN=own?rb.filter(function(x){return x.st==='بانتظار'}).length:rb.filter(function(x){return x.st==='معتمد'&&!usedLocal(x.id,x.no)}).length;var stN=staleCount();
   var mgmt=T('c-i','👥','المستأجرون','العقود والبيانات','tenants');
-  if(can('agreements'))mgmt+=T('c-p','📄','الاتفاقيات','عقود العمال وغيرهم','agreements');
   if(can('reports'))mgmt+=T('c-b','📊','التقارير','كشف الحساب والتقارير','reports');
   mgmt+=T('c-v','📋','سجل العمليات','إضافة · تعديل · حذف','activity');
   mgmt+=T('c-c','💬','الدردشة','خاصة بينك وبين '+(own?'الوكيل':'المالك'),'chat',b.chatUnread||0);
@@ -640,7 +639,8 @@ function viewHome(){
    '<div class="sec">⚡ العمليات اليومية</div><div class="g2">'+
    T('c-g','💰','تحصيل جديد','تسجيل دفعة مستأجر','collect')+
    T('c-t','🏦','الإيداع بالبنك','المبالغ التي لم تُودع','deposit',b.pending.length||0)+
-   T('c-o','📝','طلبات المصروفات',(stN?'⏰ '+stN+' معتمد لم يُصرف منذ 7 أيام':(own?'اعتماد ومتابعة الصرف':'اطلب ثم سجّل الصرف')),'requests',reqN||0)+
+   T('c-p','💸','صرف جديد','باتفاقية أو بدون اتفاقية','newReq')+
+   T('c-o','📝',own?'الموافقات والطلبات':'طلباتي وإكمال الصرف',(stN?'⏰ '+stN+' معتمد لم يُصرف منذ 7 أيام':(own?'اعتماد · رفض · متابعة':'الجاهزة للصرف وردود المالك')),'requests',reqN||0)+
    '</div><div class="sec">🗂 الإدارة والمتابعة</div><div class="g2">'+mgmt+'</div>'+
    '<div style="height:12px"></div><button class="t2 c-s wide" style="min-height:62px" onclick="go(\'settings\')"><span class="ci" style="width:42px;height:42px;font-size:22px">⚙️</span><span class="tx"><b style="font-size:16px">الإعدادات'+(own?' وصلاحيات الوكيل':'')+'</b></span></button>'+VERTXT+
    '<div class="sec">🕒 آخر الحركات المسجلة</div>'+recentHTML(b.recent)+
@@ -1473,7 +1473,8 @@ function viewNewRequest(p){
   shell('📝 طلب صرف جديد',
    '<p style="color:var(--mut);font-size:16px;margin-top:0">ما نوع الصرف؟</p>'+
    '<button class="ag" style="padding:18px" onclick="go(\'newReq\',{mode:\'plain\'})"><span><b>🧾 بدون اتفاقية</b><br><small style="color:var(--mut)">ضرائب · واجبات · فواتير حكومية · أخرى</small></span><span>›</span></button>'+
-   (can('agreements')?'<button class="ag" style="padding:18px" onclick="go(\'agreements\')"><span><b>📄 باتفاقية</b><br><small style="color:var(--mut)">عامل أو شراء — دفعة واحدة أو دفعات</small></span><span>›</span></button>':''),
+   (can('agreements')?'<button class="ag" style="padding:18px" onclick="go(\'agreements\')"><span><b>📄 باتفاقية</b><br><small style="color:var(--mut)">عامل أو شراء — دفعة واحدة أو دفعات</small></span><span>›</span></button>':'')+
+   (S.boot.role==='owner'?'<button class="ag" style="padding:18px;background:#FFFBEB" onclick="go(\'expense\',{direct:1})"><span><b>⚡ مصروف مباشر</b><br><small style="color:var(--mut)">بدون طلب — للمالك فقط</small></span><span>›</span></button>':''),
    {back:true});
 }
 function rqSync(){document.querySelectorAll('.rqrow').forEach(function(r,i){if(!RQ[i])return;RQ[i].item=r.querySelector('.ri').value;RQ[i].desc=r.querySelector('.rd').value;RQ[i].amount=r.querySelector('.ra').value})}
@@ -1517,7 +1518,7 @@ function viewNewAgreement(p){
     if(isDurF(n))return '<label>'+esc(n)+' <small>(رقم إلزامي + الوحدة)</small></label><div style="display:flex;gap:8px"><input class="agf" data-i="'+i+'" data-dur="1" type="text" inputmode="numeric" placeholder="مثال: 3" style="flex:1;min-width:0"><select id="ag_unit" style="flex:1"><option>يوم</option><option>أسبوع</option><option>شهر</option><option>سنة</option></select></div>';
     var rl=agrRole(n);
     if(rl==='rem'&&t.fields.some(function(x){return agrRole(x)==='tot'})&&t.fields.some(function(x){return agrRole(x)==='adv'}))return '<label>'+esc(n)+' <small>(يُحسب تلقائياً)</small></label><input class="agf" data-i="'+i+'" data-role="rem" type="text" readonly style="background:#F1F5F9" placeholder="الأجر − الدفعة المقدمة">';
-    return '<label>'+esc(n)+(rl==='adv'?' <small>(اكتب 0 أو اتركها فارغة إن لم تكن هناك دفعة مقدمة)</small>':'')+'</label><input class="agf" data-i="'+i+'"'+(rl?' data-role="'+rl+'"':'')+(rl?' inputmode="decimal"':'')+' type="text" oninput="agCalc()">'}).join('');
+    return '<label>'+esc(n)+(/عدد\s*الدفعات/.test(n)?' <small>(اختياري — اتركه فارغاً إن لم تكن هناك دفعات)</small>':'')+(rl==='adv'?' <small>(اكتب 0 أو اتركها فارغة إن لم تكن هناك دفعة مقدمة)</small>':'')+'</label><input class="agf" data-i="'+i+'"'+(rl?' data-role="'+rl+'"':'')+(rl?' inputmode="decimal"':'')+' type="text" oninput="agCalc()">'}).join('');
   shell('📄 '+t.name,'<div class="card">'+(f||'<p>لا حقول في هذا القالب</p>')+'<label>عنوان للحفظ <small>(اختياري، مثل اسم العامل)</small></label><input id="ag_title" type="text"></div><p style="color:var(--mut);font-size:15px">التاريخ يُكتب تلقائياً. يُنشأ ملف PDF ويُحفظ في الاتفاقيات.</p>',
     {back:true,bar:'<div class="bar"><button class="btn g" onclick="saveAgreement()">📄 إنشاء الاتفاقية</button></div>'});
 }
@@ -1527,7 +1528,7 @@ function saveAgreement(){
   var t=S.agTpl,vals={};
   var bad='';
   var dur=null;
-  document.querySelectorAll('.agf').forEach(function(el){var n=t.fields[Number(el.dataset.i)];vals[n]=el.value.trim();if(el.dataset.role==='adv'&&!vals[n]&&document.querySelector('.agf[data-role="rem"]'))vals[n]='0';if(!vals[n]&&!bad)bad=n;
+  document.querySelectorAll('.agf').forEach(function(el){var n=t.fields[Number(el.dataset.i)];vals[n]=el.value.trim();if(/عدد\s*الدفعات/.test(n)&&!vals[n])vals[n]='0';if(el.dataset.role==='adv'&&!vals[n]&&document.querySelector('.agf[data-role="rem"]'))vals[n]='0';if(!vals[n]&&!bad)bad=n;
     if(el.dataset.dur){var k=num(el.value),u=$('#ag_unit').value;if(!(k>0)){if(!bad)bad=n+' (اكتب رقماً)'}else if(k===1||k===2||k>2){dur={n:k,unit:u};vals[n]=(k===1||k===2)?durTxt(k,u):durTxt(k,u)}}});
   if(bad)return toast('املأ الحقل: '+bad,true);
   if(Object.keys(vals).some(function(k){return /^⚠/.test(vals[k])}))return toast('الدفعة المقدمة أكبر من الأجر الإجمالي',true);
