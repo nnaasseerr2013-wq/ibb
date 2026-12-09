@@ -1,5 +1,5 @@
 // عامل الخدمة: يحفظ ملفات التطبيق ليُفتح بلا إنترنت. غيّر رقم النسخة عند تحديث الملفات.
-var VER = 'bldg-v9-1';
+var VER = 'bldg-v9-2';
 var FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VER).then(function (c) { return Promise.all(FILES.map(function (f) { return fetch(new Request(f, { cache: 'reload' })).then(function (r) { if (!r.ok) throw new Error(f); return c.put(f, r); }); })); }).then(function () { return self.skipWaiting(); }));

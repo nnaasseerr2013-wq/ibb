@@ -609,7 +609,7 @@ function viewHome(){
   var cashBox=(b&&b.cash!=null)?'<div class="cash-card"><div><div class="lbl">العُهدة النقدية بيدك الآن</div><small>المحصّل ناقص الإيداعات والمصروفات النقدية</small></div><div class="val">'+fmt(b.cash+pendingCash())+'</div></div>':'';
   if(cashBox&&pendingCash()!==0)cashBox=cashBox.replace('المحصّل ناقص الإيداعات والمصروفات النقدية','تشمل العمليات المحفوظة على الجوال');
   var pendTile=Q.items.length?'<button class="tile wide" style="background:#FEF3C7;border-color:#F59E0B" onclick="go(\'pending\')"><span>📤</span>بانتظار الرفع ('+Q.items.length+')</button>':'';
-  var VERTXT='<p style="text-align:center;color:#94A3B8;font-size:12px;margin:2px 0">نسخة 9.1</p>';
+  var VERTXT='<p style="text-align:center;color:#94A3B8;font-size:12px;margin:2px 0">نسخة 9.2</p>';
   var offNote=(S.offlineSince?'<p style="text-align:center;color:var(--mut);font-size:14.5px;margin:4px 0">آخر تحديث للبيانات: '+esc(new Date(S.offlineSince).toLocaleString('en-GB'))+'</p>':'');
   var alertBox='';
   if(b.alerts && b.alerts.length){
@@ -1373,7 +1373,7 @@ function compactRow(g,kind){
   if(kind==='new'||kind==='rep'){st=kind==='rep'?'ردّك وصل — بانتظار قرار المالك':'بانتظار قرار المالك';ic='📤';
     if(!own&&its.every(function(x){return x.st==='بانتظار'}))acts='<a href="#" class="dl" data-r="'+esc(g.id)+'" data-n="'+nos+'" onclick="delAgrReq(this.dataset.r,this.dataset.n);return false">🗑</a>'}
   else if(kind==='appr'){st='معتمد — بانتظار صرف الوكيل';ic='✔';cls='a';
-    acts=own?'<a href="#" class="rop" data-r="'+esc(g.id)+'" data-n="'+openA.map(function(x){return x.no}).join(',')+'" onclick="cancelAppr(this.dataset.r,this.dataset.n);return false" style="color:#B91C1C;font-size:12.5px;white-space:nowrap">إلغاء الاعتماد</a>':''}
+    acts=own?'<a href="#" data-r="'+esc(g.id)+'" data-n="'+openA[0].no+'" onclick="go(\'expense\',{reqId:this.dataset.r,no:Number(this.dataset.n)});return false" style="color:#047857;font-weight:bold;font-size:13px;white-space:nowrap">صرف</a><a href="#" class="rop" data-r="'+esc(g.id)+'" data-n="'+openA.map(function(x){return x.no}).join(',')+'" onclick="cancelAppr(this.dataset.r,this.dataset.n);return false" style="color:#B91C1C;font-size:12.5px;white-space:nowrap">إلغاء الاعتماد</a>':''}
   else if(kind==='hold'){st=own?'⏸ بانتظار ردّ الوكيل':'ردّك أُرسل';ic='⏸';
     acts=own?'<a href="#" data-r="'+esc(g.id)+'" data-n="'+nos+'" onclick="quickDecide(this.dataset.r,this.dataset.n,\'معتمد\');return false" style="color:#047857;font-size:13px">✔</a><a href="#" data-r="'+esc(g.id)+'" data-n="'+nos+'" onclick="quickDecide(this.dataset.r,this.dataset.n,\'مرفوض\');return false" style="color:#B91C1C;font-size:13px">✖</a>':''}
   else{ // done
@@ -1449,16 +1449,19 @@ function approveAllPending(id){
   toast(n?'حُدد '+n+' بند معتمد — اضغط «حفظ القرارات» للتثبيت':'لا توجد بنود منتظرة');
 }
 function decideReq(id){
-  var decs=[],bad=false;
+  var decs=[],bad=false,bad2=false;
   document.querySelectorAll('.qi[data-req="'+id+'"]').forEach(function(q){
     var sg=q.querySelector('.sg');if(!sg)return;
-    var st=sg.dataset.v||'بانتظار',qa=q.querySelector('.qa'),a=qa?num(qa.value):'';
+    var st=sg.dataset.v,qa=q.querySelector('.qa'),a=qa?num(qa.value):'';
+    if(!st){return}
     if(qa&&st==='معتمد'&&!(a>0))bad=true;
+    if(st==='مؤجل'&&!q.querySelector('.qn').value.trim())bad2=true;
     var nos=q.dataset.nos?q.dataset.nos.split(','):[q.dataset.no];
     nos.forEach(function(no){decs.push({no:Number(no),status:st,amount:a,note:q.querySelector('.qn').value})});
   });
   if(bad)return toast('اكتب مبلغاً صحيحاً للبنود المعتمدة',true);
-  if(!decs.length)return;
+  if(bad2)return toast('اكتب سؤالك أو ملاحظتك للوكيل عند الانتظار ⏸',true);
+  if(!decs.length)return toast('اختر ✔ أو ✖ أو ⏸ أولاً',true);
   busy('جارٍ حفظ القرار...');
   rpc('apiDecideRequest',S.pin,{reqId:id,decisions:decs}).then(function(r){S.boot=r.boot;saveBootCache();unbusy();toast('تم حفظ القرار ✓');viewRequests()}).catch(function(e){unbusy();toast(cleanErr(e),true)});
 }
@@ -1528,7 +1531,7 @@ function saveAgreement(){
   var t=S.agTpl,vals={};
   var bad='';
   var dur=null;
-  document.querySelectorAll('.agf').forEach(function(el){var n=t.fields[Number(el.dataset.i)];vals[n]=el.value.trim();if(/عدد\s*الدفعات/.test(n)&&!vals[n])vals[n]='0';if(el.dataset.role==='adv'&&!vals[n]&&document.querySelector('.agf[data-role="rem"]'))vals[n]='0';if(!vals[n]&&!bad)bad=n;
+  document.querySelectorAll('.agf').forEach(function(el){var n=t.fields[Number(el.dataset.i)];vals[n]=el.value.trim();if(/عدد\s*الدفعات/.test(n)&&!vals[n])vals[n]='0';if(el.dataset.role==='adv'&&!vals[n])vals[n]='0';if(!vals[n]&&!bad)bad=n;
     if(el.dataset.dur){var k=num(el.value),u=$('#ag_unit').value;if(!(k>0)){if(!bad)bad=n+' (اكتب رقماً)'}else if(k===1||k===2||k>2){dur={n:k,unit:u};vals[n]=(k===1||k===2)?durTxt(k,u):durTxt(k,u)}}});
   if(bad)return toast('املأ الحقل: '+bad,true);
   if(Object.keys(vals).some(function(k){return /^⚠/.test(vals[k])}))return toast('الدفعة المقدمة أكبر من الأجر الإجمالي',true);
