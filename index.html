@@ -618,7 +618,7 @@ function viewHome(){
   var cashBox=(b&&b.cash!=null)?'<div class="cash-card"><div><div class="lbl">العُهدة النقدية بيدك الآن</div><small>المحصّل ناقص الإيداعات والمصروفات النقدية</small></div><div class="val">'+fmt(b.cash+pendingCash())+'</div></div>':'';
   if(cashBox&&pendingCash()!==0)cashBox=cashBox.replace('المحصّل ناقص الإيداعات والمصروفات النقدية','تشمل العمليات المحفوظة على الجوال');
   var pendTile=Q.items.length?'<button class="tile wide" style="background:#FEF3C7;border-color:#F59E0B" onclick="go(\'pending\')"><span>📤</span>بانتظار الرفع ('+Q.items.length+')</button>':'';
-  var VERTXT='<p style="text-align:center;color:#94A3B8;font-size:12px;margin:2px 0">نسخة 9.3</p>';
+  var VERTXT='<p style="text-align:center;color:#94A3B8;font-size:12px;margin:2px 0">نسخة 9.4</p>';
   var offNote=(S.offlineSince?'<div style="background:#FEF3C7;border:2px solid #F59E0B;border-radius:14px;padding:12px;margin:8px 0;text-align:center"><b style="color:#92400E;font-size:16px">⚠️ هذه بيانات قديمة محفوظة على جوالك</b><div style="color:#78350F;font-size:14px;margin:4px 0">آخر تحديث ناجح: '+esc(new Date(S.offlineSince).toLocaleString('en-GB'))+'<br>'+(navigator.onLine?'لم نستطع جلب البيانات الحديثة من الخادم'+(S.bootErr?' ('+esc(String(S.bootErr).substring(0,120))+')':''):'لا يوجد اتصال بالإنترنت')+'</div><button class="btn g sm" onclick="manualRefresh()">🔄 تحديث الآن</button></div>':'<p style="text-align:center;margin:4px 0"><a href="#" style="color:#047857;font-size:13.5px" onclick="manualRefresh();return false">🔄 تحديث البيانات</a></p>');
   var alertBox='';
   if(b.alerts && b.alerts.length){
@@ -1011,7 +1011,7 @@ function viewRenewContract(id){
    '<div class="card">'+
    '<label style="margin-top:0">قيمة الإيجار الشهري <small>(اتركه كما هو للتجديد بنفس القيمة، أو عدّله)</small></label>'+
    '<input id="rn_rent" type="text" inputmode="decimal" value="'+t.rent+'">'+
-   ((t.rateHistory&&t.rateHistory.length)?'':'<label>الإيجار الحالي المعمول به قبل التغيير <small>(يبقى مطبَّقاً على الأشهر السابقة لبداية السريان)</small></label><input id="rn_old" type="text" inputmode="decimal" value="'+t.rent+'">')+
+   ((t.rateHistory&&t.rateHistory.length)?'':'<label>الإيجار الحالي المعمول به قبل التغيير <small>(يبقى مطبَّقاً على الأشهر السابقة لبداية السريان)</small></label><input id="rn_old" type="text" inputmode="decimal" value="'+t.rent+'"><label class="check" style="margin-top:12px"><input type="checkbox" id="rn_new"> 🆕 مستأجر جديد — لا يُحتسب عليه إيجار قبل تاريخ البداية</label>')+
    '<div class="row2"><div><label>يبدأ السريان من شهر</label><select id="rn_m">'+mOpts+'</select></div><div><label>السنة</label><select id="rn_y">'+yOpts+'</select></div></div>'+
    '<label>ملاحظات التجديد / التعديل <small>(اختياري)</small></label>'+
    '<input id="rn_notes" type="text" placeholder="مثال: تجديد عقد سنة 2027">'+
@@ -1026,7 +1026,7 @@ function saveRenewContract(id){
   var t=S.boot.tenants.filter(function(x){return x.id===id})[0];if(!t)return;
   var rVal=num($('#rn_rent').value);
   if(!(rVal>=0)) return toast('اكتب قيمة الإيجار كرقم صحيح',true);
-  var oldEl=$('#rn_old'),args=[{tenantId:id,oldRent:oldEl?num(oldEl.value):undefined,newRent:rVal,startMonth:Number($('#rn_m').value),startYear:Number($('#rn_y').value),notes:$('#rn_notes').value}];
+  var oldEl=$('#rn_old'),args=[{tenantId:id,isNew:!!($('#rn_new')&&$('#rn_new').checked),oldRent:oldEl?num(oldEl.value):undefined,newRent:rVal,startMonth:Number($('#rn_m').value),startYear:Number($('#rn_y').value),notes:$('#rn_notes').value}];
   var ups=(S.files.rn||[]).length?[{meta:{kind:'ten',docType:'عقد إيجار',refs:[id]},files:stripFiles(S.files.rn)}]:[];
   runAction({fn:'apiRenewOrAdjustRent',args:args,uploads:ups,kind:'renew',label:'تجديد عقد / تعديل إيجار — '+t.name},
     {busy:'جارٍ حفظ تجديد العقد وتحديث التسعير...',title:'تم حفظ التجديد',sub:t.name,done:function(){toast('تم حفظ التجديد بنجاح');S.files.rn=[];S.stack=[{v:'tenants'},{v:'tenant',p:id}];viewTenant(id)}});
