@@ -594,6 +594,15 @@ function login(){
   S.pin=pin;busy('جارٍ الدخول...');
   refresh().then(function(){store('pin',pin);store('usr',u);unbusy();home()}).catch(function(e){unbusy();S.pin=null;store('pin',null);viewLogin(cleanErr(e))});
 }
+function manualRefresh(){
+  if(!navigator.onLine)return toast('لا يوجد اتصال بالإنترنت',true);
+  busy('جارٍ التحديث...');
+  rawCall('apiBoot',[S.pin],60000).then(function(b){S.boot=b;S.offlineSince=null;S.bootErr='';saveBootCache();unbusy();toast('تم التحديث ✓');home()}).catch(function(e){unbusy();S.bootErr=(e&&e.message)||'';toast('تعذّر التحديث: '+String(S.bootErr).substring(0,100),true);if(S.offlineSince)home()});
+}
+setInterval(function(){
+  if(!S.offlineSince||!S.pin||!navigator.onLine)return;
+  rawCall('apiBoot',[S.pin],30000).then(function(b){S.boot=b;S.offlineSince=null;S.bootErr='';saveBootCache();if($('#modal').style.display!=='flex')refreshView()}).catch(function(){});
+},60000);
 function logout(){store('pin',null);S.pin=null;viewLogin()}
 
 function recentHTML(list){
@@ -609,8 +618,8 @@ function viewHome(){
   var cashBox=(b&&b.cash!=null)?'<div class="cash-card"><div><div class="lbl">العُهدة النقدية بيدك الآن</div><small>المحصّل ناقص الإيداعات والمصروفات النقدية</small></div><div class="val">'+fmt(b.cash+pendingCash())+'</div></div>':'';
   if(cashBox&&pendingCash()!==0)cashBox=cashBox.replace('المحصّل ناقص الإيداعات والمصروفات النقدية','تشمل العمليات المحفوظة على الجوال');
   var pendTile=Q.items.length?'<button class="tile wide" style="background:#FEF3C7;border-color:#F59E0B" onclick="go(\'pending\')"><span>📤</span>بانتظار الرفع ('+Q.items.length+')</button>':'';
-  var VERTXT='<p style="text-align:center;color:#94A3B8;font-size:12px;margin:2px 0">نسخة 9.2</p>';
-  var offNote=(S.offlineSince?'<p style="text-align:center;color:var(--mut);font-size:14.5px;margin:4px 0">آخر تحديث للبيانات: '+esc(new Date(S.offlineSince).toLocaleString('en-GB'))+'</p>':'');
+  var VERTXT='<p style="text-align:center;color:#94A3B8;font-size:12px;margin:2px 0">نسخة 9.3</p>';
+  var offNote=(S.offlineSince?'<div style="background:#FEF3C7;border:2px solid #F59E0B;border-radius:14px;padding:12px;margin:8px 0;text-align:center"><b style="color:#92400E;font-size:16px">⚠️ هذه بيانات قديمة محفوظة على جوالك</b><div style="color:#78350F;font-size:14px;margin:4px 0">آخر تحديث ناجح: '+esc(new Date(S.offlineSince).toLocaleString('en-GB'))+'<br>'+(navigator.onLine?'لم نستطع جلب البيانات الحديثة من الخادم'+(S.bootErr?' ('+esc(String(S.bootErr).substring(0,120))+')':''):'لا يوجد اتصال بالإنترنت')+'</div><button class="btn g sm" onclick="manualRefresh()">🔄 تحديث الآن</button></div>':'<p style="text-align:center;margin:4px 0"><a href="#" style="color:#047857;font-size:13.5px" onclick="manualRefresh();return false">🔄 تحديث البيانات</a></p>');
   var alertBox='';
   if(b.alerts && b.alerts.length){
     alertBox='<div class="alert-box"><h3>🔔 تنبيه استحقاق إيجارات قريبة ('+b.alerts.length+')</h3>'+
@@ -882,8 +891,10 @@ function filterTen(){
     var st=na?esc(t.st||t.link):(late?'متأخر '+fmt(t.bal):'منتظم');
     var biz=t.tType==='منشأة تجارية'?' 🏢':'';
     var hasDoc=t.docLinks?' · 📎':'';
+    var rn=(t.rentNow>0?t.rentNow:t.rent);
+    var rentLine=(rn>0?'<small style="display:block;color:var(--mut);font-weight:normal;margin-bottom:2px">الإيجار '+fmt(rn)+'</small>':'')+(t.rentNext?'<small style="display:block;color:#B45309;font-weight:normal">من '+t.rentNext.month+'/'+t.rentNext.year+': '+fmt(t.rentNext.rent)+'</small>':'');
     var overdueHint=(t.overdueMonths&&t.overdueMonths.length)?(' · أشهر: '+t.overdueMonths.join('، ')):'';
-    return '<button class="trow'+(late?' late':(na?' na':''))+'" data-id="'+esc(t.id)+'" onclick="go(\'tenant\',this.dataset.id)"><div class="un">'+esc(t.unit)+'</div><div class="mid"><div class="nm">'+esc(t.name)+biz+'</div><div class="sb">وحدة '+esc(t.unit)+' · '+esc(t.loc)+hasDoc+overdueHint+'</div></div><div class="st">'+st+'</div></button>';
+    return '<button class="trow'+(late?' late':(na?' na':''))+'" data-id="'+esc(t.id)+'" onclick="go(\'tenant\',this.dataset.id)"><div class="un">'+esc(t.unit)+'</div><div class="mid"><div class="nm">'+esc(t.name)+biz+'</div><div class="sb">وحدة '+esc(t.unit)+' · '+esc(t.loc)+hasDoc+overdueHint+'</div></div><div class="st">'+rentLine+st+'</div></button>';
   }).join('')):'<div class="empty">لا نتائج</div>';
 }
 function viewTenant(id){
@@ -905,7 +916,7 @@ function viewTenant(id){
    '<div class="kv"><span>الوحدة والموقع</span><b>'+esc(t.unit)+' — '+esc(t.loc)+'</b></div>'+
    '<div class="kv"><span>صفة المستأجر</span><b>'+esc(t.tType||'فرد')+'</b></div>'+
    '<div class="kv"><span>حالة الوحدة</span><b>'+esc(t.link||'')+'</b></div>'+
-   '<div class="kv"><span>الإيجار الشهري الحالي</span><b>'+fmt(t.rent)+'</b></div>'+
+   '<div class="kv"><span>الإيجار الشهري الحالي</span><b>'+fmt(t.rentNow>0?t.rentNow:t.rent)+'</b></div>'+(t.rentNext?'<div class="kv"><span>إيجار قادم (من '+t.rentNext.month+'/'+t.rentNext.year+')</span><b style="color:#B45309">'+fmt(t.rentNext.rent)+'</b></div>':'')+
    '<div class="kv"><span>يوم الاستحقاق الشهري</span><b>يوم '+esc(t.dueDay||1)+' من كل شهر</b></div>'+
    '<div class="kv"><span>الرصيد المتأخر</span><b style="color:'+(t.bal>0?'var(--red)':'var(--green)')+'">'+fmt(t.bal)+'</b></div>'+
    overdueRow+
@@ -976,8 +987,9 @@ function viewRenewContract(id){
   var t=S.boot.tenants.filter(function(x){return x.id===id})[0];if(!t){goBack();return}
   S.files.rn=[];
   var now=new Date();
-  var curM=now.getMonth()+1;
+  var curM=now.getMonth()+2;
   var curY=now.getFullYear();
+  if(curM>12){curM=1;curY++}
   var mOpts=S.boot.lists.numMonths.map(function(m){
     return '<option value="'+m+'"'+(m===curM?' selected':'')+'>شهر '+m+'</option>';
   }).join('');
@@ -999,6 +1011,7 @@ function viewRenewContract(id){
    '<div class="card">'+
    '<label style="margin-top:0">قيمة الإيجار الشهري <small>(اتركه كما هو للتجديد بنفس القيمة، أو عدّله)</small></label>'+
    '<input id="rn_rent" type="text" inputmode="decimal" value="'+t.rent+'">'+
+   ((t.rateHistory&&t.rateHistory.length)?'':'<label>الإيجار الحالي المعمول به قبل التغيير <small>(يبقى مطبَّقاً على الأشهر السابقة لبداية السريان)</small></label><input id="rn_old" type="text" inputmode="decimal" value="'+t.rent+'">')+
    '<div class="row2"><div><label>يبدأ السريان من شهر</label><select id="rn_m">'+mOpts+'</select></div><div><label>السنة</label><select id="rn_y">'+yOpts+'</select></div></div>'+
    '<label>ملاحظات التجديد / التعديل <small>(اختياري)</small></label>'+
    '<input id="rn_notes" type="text" placeholder="مثال: تجديد عقد سنة 2027">'+
@@ -1013,7 +1026,7 @@ function saveRenewContract(id){
   var t=S.boot.tenants.filter(function(x){return x.id===id})[0];if(!t)return;
   var rVal=num($('#rn_rent').value);
   if(!(rVal>=0)) return toast('اكتب قيمة الإيجار كرقم صحيح',true);
-  var args=[{tenantId:id,newRent:rVal,startMonth:Number($('#rn_m').value),startYear:Number($('#rn_y').value),notes:$('#rn_notes').value}];
+  var oldEl=$('#rn_old'),args=[{tenantId:id,oldRent:oldEl?num(oldEl.value):undefined,newRent:rVal,startMonth:Number($('#rn_m').value),startYear:Number($('#rn_y').value),notes:$('#rn_notes').value}];
   var ups=(S.files.rn||[]).length?[{meta:{kind:'ten',docType:'عقد إيجار',refs:[id]},files:stripFiles(S.files.rn)}]:[];
   runAction({fn:'apiRenewOrAdjustRent',args:args,uploads:ups,kind:'renew',label:'تجديد عقد / تعديل إيجار — '+t.name},
     {busy:'جارٍ حفظ تجديد العقد وتحديث التسعير...',title:'تم حفظ التجديد',sub:t.name,done:function(){toast('تم حفظ التجديد بنجاح');S.files.rn=[];S.stack=[{v:'tenants'},{v:'tenant',p:id}];viewTenant(id)}});
@@ -1109,13 +1122,45 @@ function saveTenantDoc(id){
   runAction({fn:null,args:[],uploads:[{meta:{kind:'ten',docType:type,refs:[id]},files:stripFiles(S.files.t)}],kind:'doc',label:'رفع مستند ('+type+') — '+(t?t.name:id)},
     {busy:'جارٍ دمج ورفع المستند...',title:'تم رفع المستند',sub:'',done:function(){toast('تم رفع المستند وحفظه في كشف المستأجرين');S.files.t=[];viewTenant(id)}});
 }
+var PDFJS_V='3.11.174',PDFJS_BASE='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/'+PDFJS_V+'/';
+var PDFJS_P=null;
+function loadPdfJs(){
+  if(PDFJS_P)return PDFJS_P;
+  PDFJS_P=new Promise(function(res,rej){
+    if(window.pdfjsLib)return res(window.pdfjsLib);
+    var s=document.createElement('script');s.src=PDFJS_BASE+'pdf.min.js';
+    s.onload=function(){
+      fetch(PDFJS_BASE+'pdf.worker.min.js').then(function(r){return r.text()}).then(function(t){
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([t],{type:'text/javascript'}));res(window.pdfjsLib)
+      }).catch(rej)};
+    s.onerror=function(){rej(new Error('pdfjs'))};document.head.appendChild(s);
+  }).catch(function(e){PDFJS_P=null;throw e});
+  return PDFJS_P;
+}
+function renderPdfInline(b64,box,fallback){
+  var done=false,to=setTimeout(function(){if(!done){done=true;fallback()}},20000);
+  loadPdfJs().then(function(lib){
+    var bin=atob(b64),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    return lib.getDocument({data:u}).promise;
+  }).then(function(pdf){
+    if(done)return;box.innerHTML='';
+    var w=Math.min(box.clientWidth||360,900),dpr=Math.min(window.devicePixelRatio||1,2.5),chain=Promise.resolve();
+    for(var n=1;n<=Math.min(pdf.numPages,40);n++){(function(n){chain=chain.then(function(){return pdf.getPage(n).then(function(pg){
+      var v0=pg.getViewport({scale:1}),sc=(w/v0.width)*dpr,v=pg.getViewport({scale:sc});
+      var c=document.createElement('canvas');c.width=v.width;c.height=v.height;c.style.cssText='width:100%;display:block;margin:8px 0;border:1px solid #CBD5E1;border-radius:8px;background:#fff';
+      box.appendChild(c);return pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise})})})(n)}
+    return chain;
+  }).then(function(){done=true;clearTimeout(to)}).catch(function(){if(!done){done=true;clearTimeout(to);fallback()}});
+}
 function viewFile(fileId){
   busy('جارٍ فتح الملف...');
   rpc('apiFile',S.pin,fileId).then(function(f){
-    unbusy();var m=$('#modal');
-    var body=/^image\//.test(f.mime)?'<img class="view" src="data:'+f.mime+';base64,'+f.b64+'">':'<p style="text-align:center;padding:18px;font-size:18px">📄 ملف PDF جاهز:<br><br><a class="btn g" download="'+esc(f.name)+'" href="data:'+f.mime+';base64,'+f.b64+'">⬇️ فتح / تنزيل ملف PDF</a></p>';
-    m.innerHTML='<div class="sheet"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:16px">'+esc(f.name)+'</b><button class="btn o" style="width:auto;padding:10px 18px;font-size:16px" onclick="closeModal()">إغلاق</button></div>'+body+'</div>';
+    unbusy();var m=$('#modal'),isImg=/^image\//.test(f.mime),isPdf=/pdf/.test(f.mime);
+    var dl='<a class="btn o" style="margin-top:10px;display:block;text-align:center" download="'+esc(f.name)+'" href="data:'+f.mime+';base64,'+f.b64+'">⬇️ حفظ نسخة على الجوال</a>';
+    var body=isImg?'<img class="view" src="data:'+f.mime+';base64,'+f.b64+'">':(isPdf?'<div id="pdfbox" style="margin-top:10px"><div class="empty">جارٍ تجهيز الملف للعرض...</div></div>':'<p style="text-align:center;padding:18px;font-size:18px">'+dl+'</p>');
+    m.innerHTML='<div class="sheet"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:16px">'+esc(f.name)+'</b><button class="btn o" style="width:auto;padding:10px 18px;font-size:16px" onclick="closeModal()">إغلاق</button></div>'+body+(isPdf?dl:'')+'</div>';
     m.style.display='flex';
+    if(isPdf)renderPdfInline(f.b64,$('#pdfbox'),function(){var bx=$('#pdfbox');if(bx)bx.innerHTML='<p style="text-align:center;padding:14px">تعذّر العرض داخل التطبيق. استخدم زر «حفظ نسخة» بالأسفل.</p>'});
   }).catch(function(e){unbusy();toast(cleanErr(e),true)});
 }
 function closeModal(){var m=$('#modal');m.style.display='none';m.innerHTML=''}
@@ -1755,7 +1800,7 @@ $('#modal').addEventListener('click',function(e){if(e.target===this)closeModal()
     refresh().then(function(){unbusy();home();if(pendingList().length)drain()}).catch(function(e){
       unbusy();
       var c=loadBootCache();
-      if(isNetErr(e)&&c){S.boot=c.b;S.offlineSince=c.t;home();return}
+      if(isNetErr(e)&&c){S.boot=c.b;S.offlineSince=c.t;S.bootErr=(e&&e.message)||'';home();return}
       S.pin=null;var m=cleanErr(e);viewLogin(/غير صحيح|المرور/.test(m)?'بيانات الدخول تغيّرت، اكتبها من جديد':m);
     });
   });
